@@ -1,0 +1,16 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(wc -l /c/Users/emikad/Platsanalys/app.py /c/Users/emikad/Platsanalys/platsanalys/*.py)",
+      "Bash(python -c \"import app\")",
+      "Bash(python -m pytest tests/ -q)",
+      "Bash(python -c \"from platsanalys.exports import export_efficiency_sortiment, export_efficiency_move_out, export_efficiency_missing; print\\(''OK''\\)\")",
+      "Bash(python -c \"import app; print\\(''OK''\\)\")",
+      "Bash(python -c \"import app; from platsanalys.analysis import analyze_pick_usage; from platsanalys.models import AnalysisSummary; print\\(''OK''\\)\")",
+      "Bash(python -c \":*)",
+      "Bash(python -c \"from platsanalys.efficiency import analyze_efficiency, EXCLUDED_PICK_LOG_ZONES; print\\(''OK, exkluderade zoner:'', EXCLUDED_PICK_LOG_ZONES\\)\")",
+      "Bash(python3:*)",
+      "Bash(python -c \"from platsanalys.analysis import analyze_file; print\\(''OK''\\)\")"
+    ]
+  }
+}
