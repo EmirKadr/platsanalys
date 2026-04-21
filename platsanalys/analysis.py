@@ -1086,7 +1086,7 @@ def _is_weekday(day: str) -> bool:
     try:
         return date.fromisoformat(day).weekday() < 5
     except ValueError:
-        return True
+        return False
 
 
 def _filter_weekdays(buckets: dict[str, object]) -> dict[str, object]:

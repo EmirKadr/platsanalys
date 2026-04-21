@@ -145,25 +145,31 @@ class EfficiencySummary:
 
 # ── Inläsning ─────────────────────────────────────────────────────────────────
 
+_PICK_LOCATION_LOG_REQUIRED = {"Bolag", "Artikel", "Tidigare plats", "Ny plats", "Timestamp"}
+
 def load_pick_location_log(path: Path) -> list[dict]:
     """Läser pick_location_log och returnerar alla rader som dict."""
     rows = []
     with path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, delimiter="\t")
+        missing = _PICK_LOCATION_LOG_REQUIRED - set(reader.fieldnames or [])
+        if missing:
+            raise ValueError(f"pick_location_log saknar kolumner: {', '.join(sorted(missing))}")
         for raw in reader:
             rows.append({k: (v or "").strip() for k, v in raw.items()})
     return rows
 
 
-def load_item_summary(path: Path) -> dict[str, dict]:
-    """Läser item summary och returnerar dict keyed på Artikel."""
+def load_item_summary(path: Path) -> dict[tuple[str, str], dict]:
+    """Läser item summary och returnerar dict keyed på (bolag, artikel)."""
     items = {}
     with path.open("r", encoding="utf-8-sig", newline="") as f:
         reader = csv.DictReader(f, delimiter="\t")
         for raw in reader:
             art = (raw.get("Artikel") or "").strip()
+            bolag = (raw.get("Bolag") or "").strip()
             if art:
-                items[art] = {k: (v or "").strip() for k, v in raw.items()}
+                items[(bolag, art)] = {k: (v or "").strip() for k, v in raw.items()}
     return items
 
 
@@ -431,12 +437,11 @@ def analyze_sortiment_categories(
     # Hitta artiklar som för tillfället har plockplats (från item_summary)
     # och klassificera dem
     result = []
-    for art_nr, item in item_summary.items():
+    for (bolag, art_nr), item in item_summary.items():
         pp = item.get("Plockplats", "").strip()
         if not pp:
             continue
 
-        bolag = item.get("Bolag", "").strip()
         owner, zone, storage = _classify_owner_zone_storage(pp, bolag)
         if not owner:
             continue
@@ -495,7 +500,7 @@ def analyze_capacity(
     Använder location-filen som källa för totalt antal platser
     och item_summary för att se vilka som är belagda.
     """
-    from .rules import STORAGE_HYLL, STORAGE_VANLIG
+    from .rules import STORAGE_HYLL, STORAGE_KRATTA, STORAGE_VANLIG
 
     belagda: set[str] = set()
     for item in item_summary.values():
@@ -524,7 +529,7 @@ def analyze_capacity(
         s.total += 1
         is_belagd = rec.lagerplats.upper() in belagda
 
-        if storage == STORAGE_VANLIG or storage == "Krattplats":
+        if storage == STORAGE_VANLIG or storage == STORAGE_KRATTA:
             s.vanlig_total += 1
             if not is_belagd:
                 s.vanlig_lediga += 1
@@ -556,7 +561,7 @@ def build_daily_recommendations(
 
     # Saknar plockplats men har ordertryck: artiklar med kundorder men ingen plockplats
     missing = []
-    for art_nr, item in item_summary.items():
+    for (bolag, art_nr), item in item_summary.items():
         pp = item.get("Plockplats", "").strip()
         if pp:
             continue
@@ -566,7 +571,6 @@ def build_daily_recommendations(
             kundorder = 0
         if kundorder <= 0:
             continue
-        bolag = item.get("Bolag", "").strip()
         missing.append({
             "article_nr": art_nr,
             "description": item.get("Beskrivning", "").strip(),
@@ -620,6 +624,8 @@ def analyze_efficiency(
         )
 
     except Exception as exc:  # noqa: BLE001
+        import logging
+        logging.getLogger(__name__).exception("analyze_efficiency misslyckades")
         return EfficiencySummary(
             source_file=pick_location_log_path,
             generated_at=datetime.now(),
